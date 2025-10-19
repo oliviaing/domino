@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tinker Machines — Simple Machines + Rockets/Aliens/Neon</title>
+  <style>
+    html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background:#0b1a3a; color:#eef2ff; }
+    .app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+    .toolbar { display:flex; gap:.5rem; align-items:center; padding:.75rem 1rem; background:linear-gradient(180deg, #132b62, #0b1a3a); box-shadow: 0 2px 0 rgba(0,0,0,.25) inset; position: relative; z-index: 2; }
+    .toolbar h1 { font-size: 1rem; margin: 0 1rem 0 0; font-weight:600; opacity:.9 }
+    .btn { appearance:none; border:0; background:#1f3c87; color:#fff; padding:.5rem .75rem; border-radius:.6rem; cursor:pointer; font-weight:600; box-shadow: 0 2px 0 #0d1d48, 0 8px 16px rgba(0,0,0,.15); }
+    .btn:hover { filter:brightness(1.08); }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background:#2a2f45; box-shadow: 0 2px 0 #0d1022, 0 8px 16px rgba(0,0,0,.15); }
+    .btn.danger { background:#8b1e3f; box-shadow: 0 2px 0 #480f21; }
+    .spacer { flex:1; }
+    .hint { font-size:.85rem; opacity:.8 }
+    canvas { display:block; background: radial-gradient(1200px 700px at 50% 100%, #17306b 0%, #0b1a3a 60%, #0b1a3a 100%); }
+    .panel { position:absolute; right:12px; top:64px; background:#101a39cc; border:1px solid #243463; border-radius:12px; padding:8px 10px; font-size:.85rem; line-height:1.35; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+    .badge { display:inline-block; padding:.1rem .4rem; border-radius:.4rem; background:#243463; color:#cfe1ff; margin-left:.25rem; font-weight:700; }
+
+    /* Intro & tips */
+    .modal { position: fixed; inset: 0; display:grid; place-items:center; background: radial-gradient(1200px 700px at 50% 100%, #0b1a3aee 0%, #0b1a3acc 60%, #0b1a3aee 100%); z-index: 5; }
+    .modal-card { width:min(780px,90vw); background:#0e1d44; border:1px solid #2c3f72; border-radius:16px; box-shadow: 0 24px 80px rgba(0,0,0,.4); padding:20px 22px; }
+    .modal h2 { margin:0 0 .25rem 0; font-size:1.25rem }
+    .modal p { margin:.35rem 0; opacity:.9 }
+    .modal .grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:.5rem }
+    .chip { display:inline-flex; align-items:center; gap:.4rem; background:#172958; padding:.35rem .6rem; border-radius:.5rem; font-weight:600; }
+    .chip kbd { background:#0b1a3a; padding:.15rem .35rem; border-radius:.3rem; border:1px solid #223463; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.85em }
+    .cta { margin-top:10px; display:flex; justify-content:flex-end; gap:.5rem }
+
+    .tip { position: fixed; inset: 0; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; z-index:4; }
+    .tip .bubble { pointer-events:auto; margin-bottom: 10vh; background:#0e1d44cc; border:1px solid #2c3f72; border-radius:14px; padding:12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+    .tip b { color:#a7c4ff }
+  </style>
+  <!-- Matter.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <h1>Tinker Machines</h1>
+      <button class="btn" data-add="wheel">+ Wheel</button>
+      <button class="btn" data-add="ramp">+ Ramp (Inclined Plane)</button>
+      <button class="btn" data-add="seesaw">+ Lever (Seesaw)</button>
+      <button class="btn" data-add="domino">+ Domino</button>
+      <button class="btn" data-add="rocket">+ Rocket</button>
+      <button class="btn" data-add="alien">+ Alien</button>
+      <button class="btn" data-add="neon">+ Neon Sign</button>
+      <div class="spacer"></div>
+      <button class="btn secondary" id="play">▶ Play</button>
+      <button class="btn secondary" id="reset">⟲ Reset</button>
+      <button class="btn danger" id="clear">🗑 Clear</button>
+      <span class="hint">Drag to move • Rotate with <b>R</b>/<b>Shift+R</b> • Delete with <b>Delete</b></span>
+    </div>
+    <div id="stage"></div>
+  </div>
+  <div id="intro" class="modal">
+    <div class="modal-card">
+      <h2>Welcome to Tinker Machines</h2>
+      <p>Build playful chain reactions with <b>ramps</b>, <b>levers</b>, <b>wheels</b> and <b>dominoes</b> — plus <b>rockets</b>, <b>aliens</b>, and glowing <b>neon</b> props.</p>
+      <div class="grid">
+        <div>
+          <p class="hint"><b>Controls</b></p>
+          <div class="chip"><kbd>Drag</kbd> move objects</div>
+          <div class="chip"><kbd>R</kbd>/<kbd>Shift+R</kbd> rotate</div>
+          <div class="chip"><kbd>Delete</kbd> remove</div>
+        </div>
+        <div>
+          <p class="hint"><b>Micro-tutorial</b></p>
+          <p>When you enter, you’ll see a tiny scene. <b>Tap the rocket</b> to ignite and start the chain reaction.</p>
+        </div>
+      </div>
+      <div class="cta">
+        <button id="introStart" class="btn">Enter Builder</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel">Selected: <span id="sel">None</span></div>
+  <div id="tip" class="tip" style="display:none"><div class="bubble">Tap the <b>rocket</b> to ignite ▶</div></div>
+
+<script>
+(function() {
+  const { Engine, Render, Runner, World, Bodies, Body, Constraint, Composite, Mouse, MouseConstraint, Events, Query } = Matter;
+
+  // Setup engine & renderer
+  const engine = Engine.create();
+  engine.world.gravity.y = 1.15;
+  const stage = document.getElementById('stage');
+  const width = window.innerWidth; const height = window.innerHeight - document.querySelector('.toolbar').offsetHeight;
+  const render = Render.create({ element: stage, engine, options: { width, height, wireframes: false, background: 'transparent', pixelRatio: window.devicePixelRatio || 1 } });
+  Render.run(render);
+  const runner = Runner.create();
+  Runner.run(runner, engine);
+
+  // Bounds / ground
+  const ground = Bodies.rectangle(width/2, height+30, width, 60, { isStatic:true, render: { fillStyle: '#3651a8' } });
+  const leftWall = Bodies.rectangle(-30, height/2, 60, height, { isStatic:true, render:{ fillStyle:'#162b61' }});
+  const rightWall = Bodies.rectangle(width+30, height/2, 60, height, { isStatic:true, render:{ fillStyle:'#162b61' }});
+  World.add(engine.world, [ground, leftWall, rightWall]);
+
+  // Mouse
+  const mouse = Mouse.create(render.canvas);
+  const mouseConstraint = MouseConstraint.create(engine, { mouse, constraint: { stiffness: 0.2, render: { visible: false }}});
+  World.add(engine.world, mouseConstraint);
+  render.mouse = mouse;
+
+  // Selection state
+  let selected = null; const selEl = document.getElementById('sel');
+  function setSelected(b) { selected = b; selEl.textContent = b? (b.label || 'Body') : 'None'; }
+
+  // Helpers: creators
+  function addWheel(x=200, y=100, r=24) {
+    const wheel = Bodies.circle(x,y,r,{ restitution:0.3, friction:0.02, label:'Wheel', render:{ fillStyle:'#ffd166' }});
+    World.add(engine.world, wheel); setSelected(wheel); return wheel;
+  }
+  function addRamp(x=360,y=220,w=220,h=16,angle=-0.35){
+    const ramp = Bodies.rectangle(x,y,w,h,{ isStatic:true, angle, chamfer: { radius: 8 }, label:'Ramp', render:{ fillStyle:'#70e1ff' }});
+    World.add(engine.world, ramp); setSelected(ramp); return ramp;
+  }
+  function addSeesaw(x=560,y=260,w=240,h=18){
+    const plank = Bodies.rectangle(x,y,w,h,{ density:.001, chamfer:{ radius:8 }, label:'Lever', render:{ fillStyle:'#8cffc1' }});
+    const fulcrum = Bodies.circle(x,y,10,{ isStatic:true, render:{ fillStyle:'#2a2f45' }});
+    const pivot = Constraint.create({ bodyA: plank, pointB: {x, y}, stiffness:1, length:0 });
+    World.add(engine.world, [plank, fulcrum, pivot]); setSelected(plank); return plank;
+  }
+  function addDomino(x=140,y=160,w=18,h=60){
+    const domino = Bodies.rectangle(x,y,w,h,{ chamfer:{ radius:3 }, label:'Domino', render:{ fillStyle:'#c7b9ff' }, restitution:0.05, friction:0.8 });
+    World.add(engine.world, domino); setSelected(domino); return domino;
+  }
+  function addRocket(x=240,y=120){
+    const rocket = Bodies.polygon(x,y,3,26,{ label:'Rocket', restitution:0.1, friction:0.02, render:{ fillStyle:'#ff6b6b' }});
+    Body.setAngle(rocket, -Math.PI/10);
+    rocket.plugin = { kind:'rocket', ignited:false };
+    World.add(engine.world, rocket); setSelected(rocket); return rocket;
+  }
+  function addAlien(x=320,y=120,r=26){
+    const alien = Bodies.circle(x,y,r,{ label:'Alien', restitution:0.9, friction:0.01, render:{ fillStyle:'#7bffb7' }});
+    World.add(engine.world, alien); setSelected(alien); return alien;
+  }
+  function addNeon(x=480,y=180,w=180,h=18){
+    const main = Bodies.rectangle(x,y,w,h,{ isStatic:true, angle:(-0.05 + (Math.random()*0.1)), chamfer:{ radius:10 }, label:'Neon', render:{ fillStyle:'#ff73f1', strokeStyle:'#ffffff', lineWidth:1 } });
+    // Glow halos: non-colliding translucent shells
+    const cf = { category:0x0002, mask:0 };
+    const g1 = Bodies.rectangle(x,y,w*1.3,h*1.3,{ isStatic:true, isSensor:true, angle:main.angle, collisionFilter:cf, label:'NeonGlow', render:{ fillStyle:'#ff73f1', opacity:0.25 }});
+    const g2 = Bodies.rectangle(x,y,w*1.6,h*1.6,{ isStatic:true, isSensor:true, angle:main.angle, collisionFilter:cf, label:'NeonGlow', render:{ fillStyle:'#ff73f1', opacity:0.12 }});
+    const g3 = Bodies.rectangle(x,y,w*2.0,h*2.0,{ isStatic:true, isSensor:true, angle:main.angle, collisionFilter:cf, label:'NeonGlow', render:{ fillStyle:'#ff73f1', opacity:0.06 }});
+    g1.plugin = { kind:'neonGlow', phase: Math.random()*Math.PI*2, base:0.25 };
+    g2.plugin = { kind:'neonGlow', phase: Math.random()*Math.PI*2, base:0.12 };
+    g3.plugin = { kind:'neonGlow', phase: Math.random()*Math.PI*2, base:0.06 };
+    World.add(engine.world, [g3,g2,g1,main]); setSelected(main); return main;
+  }
+
+  // Toolbar actions
+  document.querySelectorAll('[data-add]').forEach(btn=>{
+    btn.addEventListener('click', () => {
+      const type = btn.getAttribute('data-add');
+      const x = 140 + Math.random()*200; const y = 80 + Math.random()*40;
+      if (type==='wheel') addWheel(x,y, 22+Math.random()*10);
+      if (type==='ramp') addRamp(320+Math.random()*120, 160+Math.random()*30, 200, 16, -0.2 - Math.random()*0.5);
+      if (type==='seesaw') addSeesaw(520+Math.random()*140, 180+Math.random()*30, 220, 18);
+      if (type==='domino') addDomino(120+Math.random()*160, 120+Math.random()*20, 18, 58);
+      if (type==='rocket') addRocket(180+Math.random()*160, 100+Math.random()*40);
+      if (type==='alien') addAlien(260+Math.random()*160, 90+Math.random()*40, 24+Math.random()*8);
+      if (type==='neon') addNeon(420+Math.random()*160, 160+Math.random()*30, 160, 18);
+    });
+  });
+
+  // Play/Reset/Clear
+  const playBtn = document.getElementById('play');
+  let running = true; // paused until intro/tutorial resolves
+  function setRunning(val){ running = val; playBtn.textContent = val? '⏸ Pause' : '▶ Play'; runner.enabled = val; }
+  setRunning(false);
+  playBtn.addEventListener('click', ()=> setRunning(!running));
+  document.getElementById('clear').addEventListener('click', ()=>{ const keep = [ground,leftWall,rightWall,mouseConstraint]; Composite.clear(engine.world, false); World.add(engine.world, keep); setSelected(null); });
+  document.getElementById('reset').addEventListener('click', ()=>{ location.reload(); });
+
+  // Intro + micro-tutorial
+  const introEl = document.getElementById('intro');
+  const introStart = document.getElementById('introStart');
+  const tipEl = document.getElementById('tip');
+  let tutorialActive = false;
+  let tutorialRocket = null;
+
+  function spawnMicroTutorial(){
+    // Clear any existing
+    const keep = [ground,leftWall,rightWall,mouseConstraint]; Composite.clear(engine.world, false); World.add(engine.world, keep);
+    // Tiny set: ramp + domino line + rocket pointed up a bit
+    const ramp = addRamp(width*0.40, height*0.55, 280, 16, -0.25);
+    for (let i=0; i<6; i++) addDomino(width*0.18 + i*24, height*0.60, 14, 48);
+    tutorialRocket = addRocket(width*0.22, height*0.50);
+    Body.setAngle(tutorialRocket, -Math.PI/6);
+    tutorialRocket.plugin.ignited = false;
+    setSelected(tutorialRocket);
+    // Pause until user taps
+    setRunning(false);
+    tutorialActive = true;
+    tipEl.style.display = 'flex';
+  }
+
+  if (introEl && introStart){
+    render.canvas.style.filter = 'blur(2px)';
+    introStart.addEventListener('click', ()=>{ introEl.style.display='none'; render.canvas.style.filter='none'; spawnMicroTutorial(); });
+  }
+
+  // Tap-to-launch logic
+  Events.on(mouseConstraint, 'mousedown', function(e){
+    const mpos = e.mouse.position;
+    const found = Query.point(Composite.allBodies(engine.world), mpos).filter(b=>!b.isStatic);
+    setSelected(found[0]||null);
+    if (tutorialActive && found[0] && found[0].label==='Rocket'){
+      // Ignite: give an initial kick and start the sim
+      Body.applyForce(found[0], found[0].position, { x: 0.002, y: -0.003 });
+      found[0].plugin.ignited = true;
+      setRunning(true);
+      tutorialActive = false;
+      tipEl.style.display = 'none';
+    }
+  });
+
+  // Keyboard: rotate & delete
+  window.addEventListener('keydown', (e)=>{
+    if (!selected) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { World.remove(engine.world, selected); setSelected(null); return; }
+    if (e.key.toLowerCase()==='r') {
+      const delta = e.shiftKey ? -0.1 : 0.1; Body.rotate(selected, delta);
+    }
+  });
+
+  // Engine tick: rocket thrust + neon pulse
+  Events.on(engine, 'beforeUpdate', function(){
+    if (!running) return;
+    const t = engine.timing.timestamp * 0.0025;
+    const bodies = Composite.allBodies(engine.world);
+    for (const b of bodies){
+      if (b.plugin && b.plugin.kind==='rocket' && (b.plugin.ignited || !tutorialActive)){
+        const angle = b.angle - Math.PI/2; // polygon orientation
+        const force = { x: 0.00005 * Math.cos(angle), y: 0.00005 * Math.sin(angle) };
+        Body.applyForce(b, b.position, force);
+      }
+      if (b.plugin && b.plugin.kind==='neonGlow'){
+        // Gentle pulsing glow
+        const base = b.plugin.base || b.render.opacity || 0.12;
+        const ph = b.plugin.phase || 0;
+        const amp = base * 0.35;
+        b.render.opacity = Math.max(0, base + Math.sin(t + ph) * amp);
+      }
+    }
+  });
+
+  // Starter layout (in case intro is bypassed)
+  addRamp(width*0.35, height*0.35, 280, 16, -0.25);
+  addSeesaw(width*0.63, height*0.5, 260, 18);
+  addWheel(width*0.25, height*0.2, 26);
+  addNeon(width*0.55, height*0.22, 180, 18);
+  addAlien(width*0.72, height*0.18, 26);
+  addRocket(width*0.22, height*0.18);
+  for (let i=0; i<8; i++) addDomino(160 + i*26, height*0.25, 16, 54);
+
+  // Resize
+  window.addEventListener('resize', ()=>{
+    const newW = window.innerWidth; const newH = window.innerHeight - document.querySelector('.toolbar').offsetHeight;
+    render.bounds.max.x = newW; render.bounds.max.y = newH; render.options.width = newW; render.options.height = newH; render.canvas.width = newW; render.canvas.height = newH;
+    Body.setPosition(ground, {x:newW/2, y:newH+30});
+    Body.setPosition(rightWall, {x:newW+30, y:newH/2});
+  });
+})();
+</script>
+</body>
+</html>
